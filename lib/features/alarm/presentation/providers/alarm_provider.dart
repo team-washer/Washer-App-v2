@@ -101,6 +101,9 @@ class AlarmNotifier extends Notifier<AlarmState> {
   ///
   /// 서버 알림은 지우지 않는다(기록 유지). 다음 진입에서는 그 사이 생긴 알림을
   /// 보여주도록 목록을 다시 조회한다.
+  ///
+  /// 위젯 dispose(트리 정리 중)에서 호출되므로 state는 저장소 쓰기를 기다린 뒤에
+  /// 바꾼다. 트리 정리 중에 동기적으로 바꾸면 Riverpod이 예외를 던져 저장까지 건너뛴다.
   Future<void> markAllSeenOnLeave() async {
     _leaveCount++;
     _hasLoaded = false;
@@ -111,8 +114,17 @@ class AlarmNotifier extends Notifier<AlarmState> {
       return;
     }
 
-    state = state.copyWith(lastSeenAlarmId: latest);
+    final session = ref.read(sessionGenerationProvider);
     await ref.read(alarmReadStoreProvider).writeLastSeenId(latest);
+
+    // 저장하는 사이 세션이 바뀌었으면 새 세션의 상태를 건드리지 않는다.
+    if (ref.read(sessionGenerationProvider) != session) {
+      return;
+    }
+    final current = state.lastSeenAlarmId;
+    if (current == null || current < latest) {
+      state = state.copyWith(lastSeenAlarmId: latest);
+    }
   }
 
   static int? _maxOrNull(int? a, int? b) {

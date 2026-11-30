@@ -70,7 +70,7 @@ AlarmList.dispose
   → AlarmNotifier.markAllSeenOnLeave()
   → _hasLoaded = false                    # 다음 진입 시 새로 조회
   → 목록의 가장 큰 숫자 ID가 lastSeenAlarmId보다 크면
-      state.lastSeenAlarmId 갱신 + AlarmReadStore.writeLastSeenId()
+      AlarmReadStore.writeLastSeenId() → (세션이 그대로면) state.lastSeenAlarmId 갱신
 ```
 
 - 서버 알림은 지우지 않으므로 다시 들어오면 이전 기록이 그대로 보입니다.
@@ -95,9 +95,11 @@ AlarmList.dispose
 - 서버가 새 알림 타입을 추가해도 목록이 깨지지 않도록 `AlarmType.unknown`으로 폴백합니다. 새 타입을 지원하려면 `alarm_type.dart`와 `AlarmCard._titleFor`를 함께 수정합니다.
 - 서버는 세탁기·건조기에 같은 `COMPLETION`·`MALFUNCTION` 타입을 쓰고 기기 종류를 내려주지 않습니다. 그래서 두 타입의 카드 제목은 `이용 완료`·`기기 이상`처럼 기기 종류와 무관한 문구로 표시합니다.
 - `dispose`에서는 `ref`를 쓸 수 없어서 `initState`에서 notifier를 미리 캡처해 둡니다.
+- `markAllSeenOnLeave`는 `dispose`(위젯 트리 정리 중)에서 불리므로 state를 동기적으로 바꾸면 안 됩니다. Riverpod이 예외를 던져 저장까지 건너뜁니다. 저장소 쓰기를 기다린 뒤에 state를 바꿉니다.
 
 ## 테스트
 
 - `test/features/alarm/alarm_type_test.dart`
 - `test/features/alarm/alarm_provider_test.dart` (기록 유지, 확인 전·후 구분, 저장된 확인 ID 복원, 세션 전환, 이탈 전 조회의 늦은 응답 포함)
 - `test/features/alarm/alarm_card_test.dart` (제목, 확인 전·후 점 표시)
+- `test/features/alarm/alarm_list_test.dart` (화면 이탈 시 예외 없이 확인 기록 저장)

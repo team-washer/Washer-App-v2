@@ -14,7 +14,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AlarmState {
 
- AlarmStatus get status; List<AlarmModel> get alarms; String? get errorMessage;
+ AlarmStatus get status; List<AlarmModel> get alarms; String? get errorMessage;/// 마지막으로 확인한 알림 ID. 한 번도 확인하지 않았으면 null.
+ int? get lastSeenAlarmId;
 /// Create a copy of AlarmState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +26,16 @@ $AlarmStateCopyWith<AlarmState> get copyWith => _$AlarmStateCopyWithImpl<AlarmSt
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AlarmState&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.alarms, alarms)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AlarmState&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.alarms, alarms)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage)&&(identical(other.lastSeenAlarmId, lastSeenAlarmId) || other.lastSeenAlarmId == lastSeenAlarmId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,status,const DeepCollectionEquality().hash(alarms),errorMessage);
+int get hashCode => Object.hash(runtimeType,status,const DeepCollectionEquality().hash(alarms),errorMessage,lastSeenAlarmId);
 
 @override
 String toString() {
-  return 'AlarmState(status: $status, alarms: $alarms, errorMessage: $errorMessage)';
+  return 'AlarmState(status: $status, alarms: $alarms, errorMessage: $errorMessage, lastSeenAlarmId: $lastSeenAlarmId)';
 }
 
 
@@ -45,7 +46,7 @@ abstract mixin class $AlarmStateCopyWith<$Res>  {
   factory $AlarmStateCopyWith(AlarmState value, $Res Function(AlarmState) _then) = _$AlarmStateCopyWithImpl;
 @useResult
 $Res call({
- AlarmStatus status, List<AlarmModel> alarms, String? errorMessage
+ AlarmStatus status, List<AlarmModel> alarms, String? errorMessage, int? lastSeenAlarmId
 });
 
 
@@ -62,12 +63,13 @@ class _$AlarmStateCopyWithImpl<$Res>
 
 /// Create a copy of AlarmState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? alarms = null,Object? errorMessage = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? alarms = null,Object? errorMessage = freezed,Object? lastSeenAlarmId = freezed,}) {
   return _then(_self.copyWith(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AlarmStatus,alarms: null == alarms ? _self.alarms : alarms // ignore: cast_nullable_to_non_nullable
 as List<AlarmModel>,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,lastSeenAlarmId: freezed == lastSeenAlarmId ? _self.lastSeenAlarmId : lastSeenAlarmId // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -152,10 +154,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AlarmStatus status,  List<AlarmModel> alarms,  String? errorMessage)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AlarmStatus status,  List<AlarmModel> alarms,  String? errorMessage,  int? lastSeenAlarmId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AlarmState() when $default != null:
-return $default(_that.status,_that.alarms,_that.errorMessage);case _:
+return $default(_that.status,_that.alarms,_that.errorMessage,_that.lastSeenAlarmId);case _:
   return orElse();
 
 }
@@ -173,10 +175,10 @@ return $default(_that.status,_that.alarms,_that.errorMessage);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AlarmStatus status,  List<AlarmModel> alarms,  String? errorMessage)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AlarmStatus status,  List<AlarmModel> alarms,  String? errorMessage,  int? lastSeenAlarmId)  $default,) {final _that = this;
 switch (_that) {
 case _AlarmState():
-return $default(_that.status,_that.alarms,_that.errorMessage);case _:
+return $default(_that.status,_that.alarms,_that.errorMessage,_that.lastSeenAlarmId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -193,10 +195,10 @@ return $default(_that.status,_that.alarms,_that.errorMessage);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AlarmStatus status,  List<AlarmModel> alarms,  String? errorMessage)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AlarmStatus status,  List<AlarmModel> alarms,  String? errorMessage,  int? lastSeenAlarmId)?  $default,) {final _that = this;
 switch (_that) {
 case _AlarmState() when $default != null:
-return $default(_that.status,_that.alarms,_that.errorMessage);case _:
+return $default(_that.status,_that.alarms,_that.errorMessage,_that.lastSeenAlarmId);case _:
   return null;
 
 }
@@ -207,8 +209,8 @@ return $default(_that.status,_that.alarms,_that.errorMessage);case _:
 /// @nodoc
 
 
-class _AlarmState implements AlarmState {
-  const _AlarmState({this.status = AlarmStatus.initial, final  List<AlarmModel> alarms = const [], this.errorMessage}): _alarms = alarms;
+class _AlarmState extends AlarmState {
+  const _AlarmState({this.status = AlarmStatus.initial, final  List<AlarmModel> alarms = const [], this.errorMessage, this.lastSeenAlarmId}): _alarms = alarms,super._();
   
 
 @override@JsonKey() final  AlarmStatus status;
@@ -220,6 +222,8 @@ class _AlarmState implements AlarmState {
 }
 
 @override final  String? errorMessage;
+/// 마지막으로 확인한 알림 ID. 한 번도 확인하지 않았으면 null.
+@override final  int? lastSeenAlarmId;
 
 /// Create a copy of AlarmState
 /// with the given fields replaced by the non-null parameter values.
@@ -231,16 +235,16 @@ _$AlarmStateCopyWith<_AlarmState> get copyWith => __$AlarmStateCopyWithImpl<_Ala
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AlarmState&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other._alarms, _alarms)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AlarmState&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other._alarms, _alarms)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage)&&(identical(other.lastSeenAlarmId, lastSeenAlarmId) || other.lastSeenAlarmId == lastSeenAlarmId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,status,const DeepCollectionEquality().hash(_alarms),errorMessage);
+int get hashCode => Object.hash(runtimeType,status,const DeepCollectionEquality().hash(_alarms),errorMessage,lastSeenAlarmId);
 
 @override
 String toString() {
-  return 'AlarmState(status: $status, alarms: $alarms, errorMessage: $errorMessage)';
+  return 'AlarmState(status: $status, alarms: $alarms, errorMessage: $errorMessage, lastSeenAlarmId: $lastSeenAlarmId)';
 }
 
 
@@ -251,7 +255,7 @@ abstract mixin class _$AlarmStateCopyWith<$Res> implements $AlarmStateCopyWith<$
   factory _$AlarmStateCopyWith(_AlarmState value, $Res Function(_AlarmState) _then) = __$AlarmStateCopyWithImpl;
 @override @useResult
 $Res call({
- AlarmStatus status, List<AlarmModel> alarms, String? errorMessage
+ AlarmStatus status, List<AlarmModel> alarms, String? errorMessage, int? lastSeenAlarmId
 });
 
 
@@ -268,12 +272,13 @@ class __$AlarmStateCopyWithImpl<$Res>
 
 /// Create a copy of AlarmState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? alarms = null,Object? errorMessage = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? alarms = null,Object? errorMessage = freezed,Object? lastSeenAlarmId = freezed,}) {
   return _then(_AlarmState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AlarmStatus,alarms: null == alarms ? _self._alarms : alarms // ignore: cast_nullable_to_non_nullable
 as List<AlarmModel>,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,lastSeenAlarmId: freezed == lastSeenAlarmId ? _self.lastSeenAlarmId : lastSeenAlarmId // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 

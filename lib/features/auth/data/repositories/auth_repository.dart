@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:washer/core/network/dio_client.dart';
 import 'package:washer/core/notifications/fcm_sync_trigger.dart';
 import 'package:washer/core/utils/app_logger.dart';
+import 'package:washer/features/alarm/data/data_sources/alarm_read_store.dart';
 import 'package:washer/features/alarm/data/repositories/alarm_repository.dart';
 import 'package:washer/features/auth/data/data_sources/remote/auth_remote_data_source.dart';
 import 'package:washer/features/auth/data/models/request/login_request.dart';
@@ -15,11 +16,13 @@ class AuthRepository {
   final AuthRemoteDataSource _dataSource;
   final DioClient _dioClient;
   final AlarmRepository _alarmRepository;
+  final AlarmReadStore _alarmReadStore;
 
   const AuthRepository(
     this._dataSource,
     this._dioClient,
     this._alarmRepository,
+    this._alarmReadStore,
   );
 
   Future<void> login({
@@ -55,6 +58,9 @@ class AuthRepository {
   Future<void> logout() async {
     await _alarmRepository.deleteFcmToken();
 
+    // 다음에 로그인하는 사용자에게 이전 사용자의 알림 확인 기록이 남지 않게 한다.
+    await _alarmReadStore.clear();
+
     await _dioClient.clearAuthCache();
   }
 }
@@ -64,5 +70,6 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
     ref.watch(authRemoteDataSourceProvider),
     ref.watch(dioClientProvider),
     ref.watch(alarmRepositoryProvider),
+    ref.watch(alarmReadStoreProvider),
   );
 });

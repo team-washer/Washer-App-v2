@@ -8,18 +8,22 @@ import 'package:washer/shared/ui/indicators/status_dot.dart';
 /// 알람 한 건을 카드 형태로 표시하는 위젯
 ///
 /// 기능:
-/// - 알람 종류별 제목 표시 (완료 알람은 파란 점 추가)
+/// - 알람 종류별 제목 표시 (확인 전 알람은 파란 점 추가)
 /// - 날짜 및 설명 표시
 class AlarmCard extends StatelessWidget {
   final AlarmType alarmType;
   final String date;
   final String descriptionText;
 
+  /// 확인 전 알림이면 제목 옆에 파란 점을 표시한다.
+  final bool isUnread;
+
   const AlarmCard({
     super.key,
     required this.alarmType,
     required this.date,
     required this.descriptionText,
+    this.isUnread = false,
   });
 
   @override
@@ -34,7 +38,7 @@ class AlarmCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 헤더: 제목(+완료 표시 점)과 날짜
+          // 헤더: 제목(+확인 전 표시 점)과 날짜
           Row(
             children: [
               Expanded(
@@ -51,7 +55,7 @@ class AlarmCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (alarmType == AlarmType.COMPLETION) ...[
+                    if (isUnread) ...[
                       AppGap.h4,
                       const StatusDot(color: StatusDotColor.blue),
                     ],

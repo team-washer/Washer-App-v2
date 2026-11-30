@@ -57,7 +57,10 @@ class AlarmCard extends StatelessWidget {
                     ),
                     if (isUnread) ...[
                       AppGap.h4,
-                      const StatusDot(color: StatusDotColor.blue),
+                      const StatusDot(
+                        color: StatusDotColor.blue,
+                        size: StatusDot.notificationSize,
+                      ),
                     ],
                   ],
                 ),

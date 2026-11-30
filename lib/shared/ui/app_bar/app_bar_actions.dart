@@ -82,7 +82,10 @@ class _NotificationIconButton extends StatelessWidget {
           const Positioned(
             right: 0,
             top: 0,
-            child: StatusDot(color: StatusDotColor.blue),
+            child: StatusDot(
+              color: StatusDotColor.blue,
+              size: StatusDot.notificationSize,
+            ),
           ),
       ],
     );

@@ -71,6 +71,7 @@ class LaundryStatusDialog extends ConsumerWidget {
     );
     final notesText = _buildNotesText(
       machineType: machineType,
+      isUsed: isUsed,
       isUnavailable: isUnavailable,
       isCleaning: isCleaning,
       machineState: machineState,
@@ -130,6 +131,7 @@ class LaundryStatusDialog extends ConsumerWidget {
 
   static String _buildNotesText({
     required LaundryMachineType machineType,
+    required bool isUsed,
     required bool isUnavailable,
     required bool isCleaning,
     required MachineState? machineState,
@@ -168,6 +170,8 @@ class LaundryStatusDialog extends ConsumerWidget {
           );
       return '예약 만료까지: $formattedReservationTime';
     }
+
+    if (!isUsed) return '없음';
 
     if (expectedTime == null || expectedTime.trim().isEmpty) return '분석중';
 

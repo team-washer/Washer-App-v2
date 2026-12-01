@@ -91,6 +91,12 @@ void main() {
   });
 
   group('HistoryDialog 본문 상태', () {
+    testWidgets('기기명만 보여주고 기기 ID는 보여주지 않는다', (tester) async {
+      await _pumpDialog(tester);
+
+      expect(find.text('기기명 Washer-3F-L1'), findsOneWidget);
+    });
+
     testWidgets('응답 전에는 빈 기록 문구 대신 로딩을 보여준다', (tester) async {
       await _pumpDialog(tester);
 

@@ -62,7 +62,7 @@ class _HistoryDialogState extends ConsumerState<HistoryDialog> {
           children: [
             AppGap.v16,
             Text(
-              '기기명 ${widget.machineName} ${widget.machineId}',
+              '기기명 ${widget.machineName}',
               style: WasherTypography.body1(WasherColor.baseGray800),
             ),
             AppGap.v16,

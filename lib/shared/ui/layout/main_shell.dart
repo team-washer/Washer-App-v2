@@ -21,7 +21,7 @@ class MainShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentTab = NavTabType.values[navigationShell.currentIndex];
     final hasNotification = ref.watch(
-      alarmProvider.select((state) => state.alarms.isNotEmpty),
+      alarmProvider.select((state) => state.hasUnread),
     );
 
     return BaseScaffold(

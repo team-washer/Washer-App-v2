@@ -12,11 +12,15 @@ class AlarmDisplayItem {
   final String description;
   final DateTime? createdAt;
 
+  /// 확인 전 알림이면 true (카드에 파란 점 표시)
+  final bool isUnread;
+
   const AlarmDisplayItem({
     required this.status,
     required this.time,
     required this.description,
     required this.createdAt,
+    this.isUnread = false,
   });
 }
 
@@ -41,6 +45,7 @@ class AlarmDateSection extends StatelessWidget {
               alarmType: alarm.status,
               date: alarm.time,
               descriptionText: alarm.description,
+              isUnread: alarm.isUnread,
             ),
           ),
         ),

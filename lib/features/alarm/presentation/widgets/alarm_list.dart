@@ -5,7 +5,6 @@ import 'package:washer/shared/theme/app_spacing.dart';
 import 'package:washer/shared/theme/washer_color.dart';
 import 'package:washer/shared/theme/washer_typography.dart';
 import 'package:washer/core/utils/date_time_formatter.dart';
-import 'package:washer/features/alarm/data/models/local/alarm_model.dart';
 import 'package:washer/features/alarm/presentation/states/alarm_state.dart';
 import 'package:washer/features/alarm/presentation/widgets/alarm_date_section.dart';
 
@@ -13,7 +12,7 @@ import 'package:washer/features/alarm/presentation/widgets/alarm_date_section.da
 ///
 /// 기능:
 /// - 화면 진입 시 알람 목록 자동 조회
-/// - 화면 이탈 시 서버의 알림 전체 삭제
+/// - 화면 이탈 시 보이던 알림을 '확인함'으로 기록
 class AlarmList extends ConsumerStatefulWidget {
   const AlarmList({super.key});
 
@@ -39,8 +38,8 @@ class _AlarmListState extends ConsumerState<AlarmList> {
 
   @override
   void dispose() {
-    // 알림 화면을 벗어나면 서버의 모든 알림을 삭제한다.
-    _notifier.clearAllOnLeave();
+    // 알림 화면을 벗어나면 보이던 알림을 '확인함'으로 기록한다(기록은 유지).
+    _notifier.markAllSeenOnLeave();
     super.dispose();
   }
 
@@ -117,7 +116,7 @@ class _AlarmListBody extends ConsumerWidget {
           );
         }
 
-        final dateSections = _buildDateSections(state.alarms);
+        final dateSections = _buildDateSections(state);
 
         return ListView.builder(
           itemCount: dateSections.length,
@@ -138,9 +137,9 @@ class _AlarmListBody extends ConsumerWidget {
 ///
 /// 파싱 가능한 시각이 없는 항목은 뒤로 보내고, 날짜 포맷이 비면 원본 문자열을 쓴다.
 List<({String date, List<AlarmDisplayItem> alarms})> _buildDateSections(
-  List<AlarmModel> alarms,
+  AlarmState state,
 ) {
-  final sortedAlarms = [...alarms]
+  final sortedAlarms = [...state.alarms]
     ..sort((a, b) {
       final aParsed = DateTime.tryParse(a.time);
       final bParsed = DateTime.tryParse(b.time);
@@ -178,6 +177,7 @@ List<({String date, List<AlarmDisplayItem> alarms})> _buildDateSections(
             time: time.isNotEmpty ? time : alarm.time,
             description: alarm.description,
             createdAt: parsed,
+            isUnread: state.isUnread(alarm),
           ),
         );
   }

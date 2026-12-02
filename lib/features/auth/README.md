@@ -6,7 +6,7 @@ DataGSM OAuth 로그인, 로그아웃, 토큰 저장을 담당하는 모듈입�
 
 - 로그인 화면: 로고와 DataGSM 로그인 버튼
 - OAuth 로그인: 시스템 브라우저(`flutter_web_auth_2`)로 인증 코드를 받아 서버에 로그인하고, access/refresh 토큰을 secure storage에 저장합니다. 요청마다 일회용 state와 PKCE(S256) code verifier를 만들어 callback을 검증합니다(#316).
-- 로그아웃: 서버 FCM 토큰 삭제 → 로컬 토큰 삭제 → 인터셉터 캐시 초기화
+- 로그아웃: 서버 FCM 토큰 삭제 → 알림 확인 기록 삭제 → 로컬 토큰 삭제 → 인터셉터 캐시 초기화
 
 ## 구조
 
@@ -64,6 +64,7 @@ _DgLoginButton 탭
 WasherAppBar → LogoutNotifier.logout()
   → AuthRepository.logout()
       → AlarmRepository.deleteFcmToken()
+      → AlarmReadStore.clear()           # 마지막 확인 알림 ID 삭제
       → access_token/refresh_token 삭제 + DioClient.clearAuthCache()
   → authNotifier.logout()                 # GoRouter redirect 재실행
   → context.go(/login)
@@ -71,7 +72,7 @@ WasherAppBar → LogoutNotifier.logout()
 
 ## 의존성
 
-- 사용: `alarm`(`AlarmRepository`), `core/network`(`dioClientProvider`, `secureStorageProvider`, `authNotifier`, `guardApiCall`), `core/env`, `core/router`, `shared/ui/washer_toast`
+- 사용: `alarm`(`AlarmRepository`, `AlarmReadStore`), `core/network`(`dioClientProvider`, `secureStorageProvider`, `authNotifier`, `guardApiCall`), `core/env`, `core/router`, `shared/ui/washer_toast`
 - 이 모듈을 쓰는 곳: `user`(회원 탈퇴 시 `AuthRepository.logout`), `shared/ui/app_bar/washer_app_bar.dart`(`logoutProvider`), `core/router`(`LoginScreen`)
 
 ## 주의사항

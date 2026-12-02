@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:washer/core/network/session_generation_provider.dart';
 import 'package:washer/core/notifications/fcm_sync_trigger.dart';
+import 'package:washer/features/alarm/data/data_sources/alarm_read_store.dart';
 import 'package:washer/features/alarm/data/models/alarm_type.dart';
 import 'package:washer/features/alarm/data/models/local/alarm_model.dart';
 import 'package:washer/features/alarm/data/repositories/alarm_repository.dart';
@@ -12,14 +13,12 @@ import 'package:washer/features/alarm/presentation/states/alarm_state.dart';
 
 /// 서버의 알림 목록을 테스트가 직접 바꾸고, 조회·삭제 호출 횟수를 세는 fake.
 ///
-/// 서버는 요청을 받은 시점에 처리를 끝내고, [fetchGate]·[deleteGate]가 있으면
-/// 그 응답의 전달만 늦춘다(다음 요청 한 번에만 적용).
+/// [fetchGate]가 있으면 다음 조회 한 번의 응답 전달만 늦춘다.
 class _FakeAlarmRepository implements AlarmRepository {
   var serverAlarms = <AlarmModel>[];
   var fetchCount = 0;
   var deleteCount = 0;
   Completer<void>? fetchGate;
-  Completer<void>? deleteGate;
 
   @override
   Future<List<AlarmModel>> fetchAlarms() async {
@@ -37,11 +36,6 @@ class _FakeAlarmRepository implements AlarmRepository {
   Future<void> deleteAllNotifications() async {
     deleteCount++;
     serverAlarms = [];
-    final gate = deleteGate;
-    deleteGate = null;
-    if (gate != null) {
-      await gate.future;
-    }
   }
 
   @override
@@ -72,6 +66,26 @@ class _FakeAlarmRepository implements AlarmRepository {
   void dispose() {}
 }
 
+/// 기기 저장소 대신 메모리에 마지막 확인 ID를 두는 fake.
+class _FakeAlarmReadStore implements AlarmReadStore {
+  int? stored;
+  var writeCount = 0;
+
+  @override
+  Future<int?> readLastSeenId() async => stored;
+
+  @override
+  Future<void> writeLastSeenId(int id) async {
+    writeCount++;
+    stored = id;
+  }
+
+  @override
+  Future<void> clear() async {
+    stored = null;
+  }
+}
+
 AlarmModel _alarm(String id) => AlarmModel(
   id: id,
   status: AlarmType.COMPLETION,
@@ -81,49 +95,49 @@ AlarmModel _alarm(String id) => AlarmModel(
 
 void main() {
   late _FakeAlarmRepository repository;
+  late _FakeAlarmReadStore readStore;
   late ProviderContainer container;
 
   setUp(() {
     repository = _FakeAlarmRepository();
+    readStore = _FakeAlarmReadStore();
     container = ProviderContainer(
-      overrides: [alarmRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        alarmRepositoryProvider.overrideWithValue(repository),
+        alarmReadStoreProvider.overrideWithValue(readStore),
+      ],
     );
     addTearDown(container.dispose);
   });
 
-  /// MainShell 뱃지와 같은 기준(알림이 하나라도 있으면 표시)
-  bool hasBadge() => container.read(alarmProvider).alarms.isNotEmpty;
+  AlarmState currentState() => container.read(alarmProvider);
 
-  group('AlarmNotifier 화면 재진입 조회', () {
-    test('빈 목록으로 화면을 떠난 뒤 새 알림이 생기면 재진입에서 다시 조회한다', () async {
+  /// MainShell 종 아이콘 점과 같은 기준(확인 전 알림이 있으면 표시)
+  bool hasBadge() => currentState().hasUnread;
+
+  group('AlarmNotifier 알림 기록 유지', () {
+    test('알림이 있던 화면을 떠나도 서버 알림을 삭제하지 않는다', () async {
       final notifier = container.read(alarmProvider.notifier);
+      repository.serverAlarms = [_alarm('1')];
 
-      // 1. 빈 알림 목록을 조회한 뒤 화면 이탈
       await notifier.fetchAlarmList();
-      expect(container.read(alarmProvider).alarms, isEmpty);
-      expect(hasBadge(), isFalse);
-      await notifier.clearAllOnLeave();
+      await notifier.markAllSeenOnLeave();
 
-      // 2. 서버에 새 알림 추가
-      repository.serverAlarms = [_alarm('new')];
+      expect(repository.deleteCount, 0);
+      expect(currentState().alarms, [_alarm('1')]);
+    });
 
-      // 3. 홈 수동 갱신 없이 알림 화면 재진입
+    test('화면을 떠났다가 다시 들어오면 이전 기록과 새 알림을 함께 보여준다', () async {
+      final notifier = container.read(alarmProvider.notifier);
+      repository.serverAlarms = [_alarm('1')];
+      await notifier.fetchAlarmList();
+      await notifier.markAllSeenOnLeave();
+
+      repository.serverAlarms = [_alarm('1'), _alarm('2')];
       await notifier.fetchAlarmList();
 
       expect(repository.fetchCount, 2);
-      expect(container.read(alarmProvider).status, AlarmStatus.success);
-      expect(container.read(alarmProvider).alarms, [_alarm('new')]);
-      expect(hasBadge(), isTrue);
-    });
-
-    test('빈 목록으로 화면을 떠날 때는 삭제 API를 호출하지 않는다', () async {
-      final notifier = container.read(alarmProvider.notifier);
-
-      await notifier.fetchAlarmList();
-      await notifier.clearAllOnLeave();
-
-      expect(repository.deleteCount, 0);
-      expect(repository.fetchCount, 1);
+      expect(currentState().alarms, [_alarm('1'), _alarm('2')]);
     });
 
     test('화면을 떠나기 전에는 force 없이 다시 조회하지 않는다', () async {
@@ -134,203 +148,114 @@ void main() {
 
       expect(repository.fetchCount, 1);
     });
+  });
 
-    test('알림이 있던 화면을 떠나면 서버 기준으로 비우고 재진입에서 다시 조회한다', () async {
+  group('AlarmNotifier 확인 전·후 구분', () {
+    test('한 번도 확인하지 않은 알림은 확인 전이고, 화면을 떠나면 확인함이 된다', () async {
       final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('old')];
+      repository.serverAlarms = [_alarm('1'), _alarm('2')];
 
       await notifier.fetchAlarmList();
+      expect(currentState().isUnread(_alarm('1')), isTrue);
+      expect(currentState().isUnread(_alarm('2')), isTrue);
       expect(hasBadge(), isTrue);
 
-      await notifier.clearAllOnLeave();
-      expect(repository.deleteCount, 1);
-      expect(container.read(alarmProvider).alarms, isEmpty);
+      await notifier.markAllSeenOnLeave();
+
+      expect(currentState().isUnread(_alarm('1')), isFalse);
+      expect(currentState().isUnread(_alarm('2')), isFalse);
       expect(hasBadge(), isFalse);
+      expect(readStore.stored, 2);
+    });
 
-      repository.serverAlarms = [_alarm('new')];
+    test('확인한 뒤 새로 생긴 알림만 확인 전으로 표시한다', () async {
+      final notifier = container.read(alarmProvider.notifier);
+      repository.serverAlarms = [_alarm('1')];
+      await notifier.fetchAlarmList();
+      await notifier.markAllSeenOnLeave();
+
+      repository.serverAlarms = [_alarm('1'), _alarm('2')];
       await notifier.fetchAlarmList();
 
-      expect(repository.fetchCount, 3);
-      expect(container.read(alarmProvider).alarms, [_alarm('new')]);
+      expect(currentState().isUnread(_alarm('1')), isFalse);
+      expect(currentState().isUnread(_alarm('2')), isTrue);
       expect(hasBadge(), isTrue);
     });
-  });
 
-  group('AlarmNotifier 이탈 정리 중 재진입', () {
-    test('정리의 재조회 응답을 기다리는 중 다시 들어오면 정리가 끝난 뒤 새로 조회한다', () async {
+    test('기기에 저장된 확인 ID를 읽어 이전에 본 알림은 확인함으로 표시한다', () async {
+      readStore.stored = 5;
       final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('old')];
+      repository.serverAlarms = [_alarm('5'), _alarm('6')];
+
       await notifier.fetchAlarmList();
 
-      // 정리의 재조회는 삭제 직후(빈 목록) 시점의 응답을 늦게 받는다.
+      expect(currentState().lastSeenAlarmId, 5);
+      expect(currentState().isUnread(_alarm('5')), isFalse);
+      expect(currentState().isUnread(_alarm('6')), isTrue);
+    });
+
+    test('이미 모두 확인한 상태로 떠나면 저장소에 다시 쓰지 않는다', () async {
+      readStore.stored = 3;
+      final notifier = container.read(alarmProvider.notifier);
+      repository.serverAlarms = [_alarm('3')];
+
+      await notifier.fetchAlarmList();
+      await notifier.markAllSeenOnLeave();
+
+      expect(readStore.writeCount, 0);
+      expect(hasBadge(), isFalse);
+    });
+
+    test('숫자가 아닌 ID의 알림은 확인 전으로 보지 않는다', () async {
+      final notifier = container.read(alarmProvider.notifier);
+      repository.serverAlarms = [_alarm('abc')];
+
+      await notifier.fetchAlarmList();
+
+      expect(currentState().isUnread(_alarm('abc')), isFalse);
+      expect(hasBadge(), isFalse);
+    });
+
+    test('떠나기 전에 시작한 조회가 늦게 오면 그 사이 생긴 알림은 확인 전으로 남는다', () async {
+      final notifier = container.read(alarmProvider.notifier);
+      repository.serverAlarms = [_alarm('1')];
+      await notifier.fetchAlarmList();
+
       final gate = Completer<void>();
       repository.fetchGate = gate;
-      final leave = notifier.clearAllOnLeave();
-      await _settle();
-      expect(repository.fetchCount, 2);
-
-      // 그 사이 새 알림이 생기고 사용자가 알림 화면에 다시 들어온다.
-      repository.serverAlarms = [_alarm('new')];
-      final reenter = notifier.fetchAlarmList();
-      gate.complete();
-      await Future.wait([leave, reenter]);
-
-      expect(repository.fetchCount, 3);
-      expect(repository.deleteCount, 1);
-      expect(container.read(alarmProvider).alarms, [_alarm('new')]);
-      expect(hasBadge(), isTrue);
-    });
-
-    test('삭제 응답을 기다리는 중 다시 들어오면 정리가 끝난 뒤에 조회를 시작한다', () async {
-      final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('old')];
-      await notifier.fetchAlarmList();
-
-      final gate = Completer<void>();
-      repository.deleteGate = gate;
-      final leave = notifier.clearAllOnLeave();
-      await _settle();
-
-      final reenter = notifier.fetchAlarmList();
-      await _settle();
-      // 정리가 끝나기 전에는 재진입 조회를 보내지 않는다.
-      expect(repository.fetchCount, 1);
-
-      repository.serverAlarms = [_alarm('new')];
-      gate.complete();
-      await Future.wait([leave, reenter]);
-
-      // 최초 조회 + 정리의 재조회 + 정리 후 재진입 조회
-      expect(repository.fetchCount, 3);
-      expect(container.read(alarmProvider).alarms, [_alarm('new')]);
-      expect(hasBadge(), isTrue);
-    });
-
-    test('정리 중 재진입으로 조회한 뒤에는 화면에 머무는 동안 다시 조회하지 않는다', () async {
-      final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('old')];
-      await notifier.fetchAlarmList();
-
-      final gate = Completer<void>();
-      repository.deleteGate = gate;
-      final leave = notifier.clearAllOnLeave();
-      await _settle();
-      final reenter = notifier.fetchAlarmList();
-      gate.complete();
-      await Future.wait([leave, reenter]);
-      final countAfterReenter = repository.fetchCount;
-
-      // 정리 끝의 로드 플래그 초기화가 재진입 조회의 결과를 덮지 않아야 한다.
-      await notifier.fetchAlarmList();
-
-      expect(repository.fetchCount, countAfterReenter);
-    });
-
-    test('겹친 이탈 정리 호출은 삭제를 한 번만 하고 모든 호출이 끝난다', () async {
-      final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('old')];
-      await notifier.fetchAlarmList();
-
-      final gate = Completer<void>();
-      repository.deleteGate = gate;
-      final firstLeave = notifier.clearAllOnLeave();
-      final secondLeave = notifier.clearAllOnLeave();
-      final reenter = notifier.fetchAlarmList();
+      repository.serverAlarms = [_alarm('1'), _alarm('2')];
       final refresh = notifier.fetchAlarmList(force: true);
       await _settle();
-      gate.complete();
 
-      await Future.wait([
-        firstLeave,
-        secondLeave,
-        reenter,
-        refresh,
-      ]).timeout(const Duration(seconds: 1));
+      // 사용자는 1번까지만 보고 떠난다.
+      await notifier.markAllSeenOnLeave();
+      expect(readStore.stored, 1);
 
-      expect(repository.deleteCount, 1);
-      expect(container.read(alarmProvider).status, AlarmStatus.success);
-    });
-
-    test('정리 중 세션이 바뀌면 새 세션 조회는 정리를 기다리지 않고 정리가 새 상태를 덮지 않는다', () async {
-      final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('old')];
-      await notifier.fetchAlarmList();
-
-      final gate = Completer<void>();
-      repository.deleteGate = gate;
-      final leave = notifier.clearAllOnLeave();
-      await _settle();
-
-      container.read(sessionGenerationProvider.notifier).advance();
-      repository.serverAlarms = [_alarm('next')];
-      await notifier.fetchAlarmList().timeout(const Duration(seconds: 1));
-      expect(repository.fetchCount, 2);
-      expect(container.read(alarmProvider).alarms, [_alarm('next')]);
-
-      gate.complete();
-      await leave;
-      await notifier.fetchAlarmList();
-
-      // 이전 세션의 정리는 재조회·로드 플래그 초기화를 하지 않는다.
-      expect(repository.fetchCount, 2);
-      expect(container.read(alarmProvider).alarms, [_alarm('next')]);
-    });
-  });
-
-  group('AlarmNotifier 이탈 전에 시작한 조회의 늦은 응답', () {
-    test('진입 조회 응답 전에 빈 목록으로 떠나면 늦은 응답이 와도 재진입에서 다시 조회한다', () async {
-      final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('a')];
-
-      // 진입 조회 응답이 오기 전에 화면을 떠난다(아직 목록은 비어 있음).
-      final gate = Completer<void>();
-      repository.fetchGate = gate;
-      final enter = notifier.fetchAlarmList();
-      await _settle();
-      await notifier.clearAllOnLeave();
-      expect(repository.deleteCount, 0);
-
-      // 늦게 도착한 응답은 뱃지에 반영한다.
-      gate.complete();
-      await enter;
-      expect(container.read(alarmProvider).alarms, [_alarm('a')]);
-      expect(hasBadge(), isTrue);
-
-      // 그 사이 새 알림이 생기면 재진입에서 다시 조회해 보여준다.
-      repository.serverAlarms = [_alarm('a'), _alarm('new')];
-      await notifier.fetchAlarmList();
-
-      expect(repository.fetchCount, 2);
-      expect(container.read(alarmProvider).alarms, [
-        _alarm('a'),
-        _alarm('new'),
-      ]);
-    });
-
-    test('떠나기 전에 시작한 조회가 정리의 재조회보다 늦게 와도 삭제 전 목록으로 덮지 않는다', () async {
-      final notifier = container.read(alarmProvider.notifier);
-      repository.serverAlarms = [_alarm('old')];
-      await notifier.fetchAlarmList();
-
-      // 새로고침 응답이 늦어지는 동안 화면을 떠나 삭제 → 재조회가 끝난다.
-      final gate = Completer<void>();
-      repository.fetchGate = gate;
-      final refresh = notifier.fetchAlarmList(force: true);
-      await _settle();
-      await notifier.clearAllOnLeave();
-      expect(container.read(alarmProvider).alarms, isEmpty);
-
-      // 삭제 전 목록을 담은 늦은 응답은 버린다.
       gate.complete();
       await refresh;
-      expect(container.read(alarmProvider).alarms, isEmpty);
-      expect(hasBadge(), isFalse);
 
-      // 재진입에서는 다시 조회한다.
-      repository.serverAlarms = [_alarm('new')];
+      expect(currentState().alarms, [_alarm('1'), _alarm('2')]);
+      expect(currentState().isUnread(_alarm('1')), isFalse);
+      expect(currentState().isUnread(_alarm('2')), isTrue);
+      expect(hasBadge(), isTrue);
+    });
+
+    test('세션이 바뀌면 확인 ID를 저장소에서 다시 읽는다', () async {
+      readStore.stored = 1;
+      final notifier = container.read(alarmProvider.notifier);
+      repository.serverAlarms = [_alarm('1')];
       await notifier.fetchAlarmList();
-      expect(repository.fetchCount, 4);
-      expect(container.read(alarmProvider).alarms, [_alarm('new')]);
+      expect(currentState().lastSeenAlarmId, 1);
+
+      container.read(sessionGenerationProvider.notifier).advance();
+      expect(currentState(), const AlarmState());
+
+      // 로그아웃으로 저장값이 지워진 뒤 새 사용자가 조회한다.
+      readStore.stored = null;
+      await notifier.fetchAlarmList();
+
+      expect(currentState().lastSeenAlarmId, isNull);
+      expect(hasBadge(), isTrue);
     });
   });
 }

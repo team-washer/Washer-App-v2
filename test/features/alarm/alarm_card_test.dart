@@ -3,11 +3,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:washer/features/alarm/data/models/alarm_type.dart';
 import 'package:washer/features/alarm/presentation/widgets/alarm_card.dart';
+import 'package:washer/shared/ui/indicators/status_dot.dart';
 
 Future<void> _pumpCard(
   WidgetTester tester, {
   required AlarmType type,
   required String description,
+  bool isUnread = false,
 }) async {
   await tester.pumpWidget(
     ScreenUtilInit(
@@ -18,6 +20,7 @@ Future<void> _pumpCard(
             alarmType: type,
             date: '오후 10:00',
             descriptionText: description,
+            isUnread: isUnread,
           ),
         ),
       ),
@@ -60,6 +63,29 @@ void main() {
 
       expect(find.text('이용 완료'), findsOneWidget);
       expect(find.text(description), findsOneWidget);
+    });
+  });
+
+  group('AlarmCard 확인 전·후 표시', () {
+    testWidgets('확인 전 알림은 제목 옆에 파란 점을 표시한다', (tester) async {
+      await _pumpCard(
+        tester,
+        type: AlarmType.MALFUNCTION,
+        description: '기기에 이상이 감지되었습니다.',
+        isUnread: true,
+      );
+
+      expect(find.byType(StatusDot), findsOneWidget);
+    });
+
+    testWidgets('확인한 알림은 완료 알림이어도 점을 표시하지 않는다', (tester) async {
+      await _pumpCard(
+        tester,
+        type: AlarmType.COMPLETION,
+        description: '세탁이 완료되었습니다.',
+      );
+
+      expect(find.byType(StatusDot), findsNothing);
     });
   });
 }

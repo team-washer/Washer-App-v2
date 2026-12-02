@@ -16,18 +16,23 @@ extension StatusDotColorX on StatusDotColor {
   }
 }
 
-/// 알림 유무·필수 표시 등에 쓰는 4px 원형 점.
+/// 알림 유무·필수 표시 등에 쓰는 원형 점. 기본 4px.
 class StatusDot extends StatelessWidget {
   final StatusDotColor color;
-  static const double _size = 4;
 
-  const StatusDot({super.key, required this.color});
+  /// 점의 지름. 필수 표시처럼 작게 쓰는 곳은 기본값을 쓴다.
+  final double size;
+
+  /// 알림(확인 전) 표시용 지름.
+  static const double notificationSize = 8;
+
+  const StatusDot({super.key, required this.color, this.size = 4});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: _size,
-      height: _size,
+      width: size,
+      height: size,
       decoration: BoxDecoration(color: color.toColor, shape: BoxShape.circle),
     );
   }

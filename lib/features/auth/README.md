@@ -47,7 +47,8 @@ _DgLoginButton 탭
          - 이미 진행 중인 로그인(브라우저 인증~서버 로그인 완료)이 있으면 false
       3. webAuthenticatorProvider(FlutterWebAuth2.authenticate)
            (redirect_uri=com.washer.v2://auth/callback, state, code_challenge, code_challenge_method=S256)
-         - 사용자가 브라우저를 닫으면 오류가 아니라 AsyncData(null) + false
+         - 플러그인의 명시적 취소(PlatformException, code=CANCELED)는 AsyncData(null) + false
+         - 그 외 인증 실패는 AsyncError + false, 기존 공통 오류 토스트로 로그인 실패 안내
       4. callback 검증: scheme·host·path, state 일치, code 존재 (실패 시 AsyncError)
          - 트랜잭션은 이 호출에서만 쓰여, 끝난 트랜잭션의 callback은 다음 로그인의 state와 맞지 않음
       5. guardApiCall(AuthRepository.login(codeVerifier))

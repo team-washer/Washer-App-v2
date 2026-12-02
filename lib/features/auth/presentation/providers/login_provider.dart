@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:washer/core/env/app_environment.dart';
@@ -95,14 +96,17 @@ class LoginNotifier extends AsyncNotifier<void> {
         callbackUrlScheme: _callbackScheme,
       );
     } catch (error, stackTrace) {
-      // 사용자가 브라우저를 닫은 경우도 예외로 전달된다. 오류로 알리지 않는다.
+      // flutter_web_auth_2 5.0.0 reports explicit cancellation via this code.
+      if (error is PlatformException && error.code == 'CANCELED') {
+        state = const AsyncData(null);
+        return false;
+      }
+
       AppLogger.error(
-        '인증 브라우저가 종료되었습니다.',
+        '인증 브라우저 처리 중 로그인에 실패했습니다.',
         name: 'LoginNotifier',
-        error: error,
-        stackTrace: stackTrace,
       );
-      state = const AsyncData(null);
+      state = AsyncError(const _LoginUnavailableException(), stackTrace);
       return false;
     }
 

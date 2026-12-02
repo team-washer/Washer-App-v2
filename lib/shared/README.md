@@ -101,3 +101,4 @@ shared/
 - `dialog_action_test.dart`
 - `washer_toast_test.dart`
 - `washer_app_bar_test.dart`
+- `laundry_status_dialog_test.dart`

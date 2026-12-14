@@ -6,6 +6,7 @@ import 'package:washer/features/reservation/data/data_sources/remote/reservation
 import 'package:washer/features/reservation/data/data_sources/remote/reservation_status_remote_data_source.dart';
 import 'package:washer/features/reservation/data/models/local/active_reservation_model.dart';
 import 'package:washer/features/reservation/data/models/local/machine_model.dart';
+import 'package:washer/features/reservation/data/models/remote/cancel_reservation_response.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_action_provider.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_error_mapper.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_exceptions.dart';
@@ -86,7 +87,7 @@ class ClientApp {
       .read(reservationActionProvider.notifier)
       .reserve(machineId: machineId);
 
-  Future<bool> cancel(int reservationId) => container
+  Future<CancelReservationResponse?> cancel(int reservationId) => container
       .read(reservationActionProvider.notifier)
       .cancel(reservationId: reservationId);
 
@@ -509,7 +510,7 @@ void main() {
       await me.openHome();
       final reserved = (await me.reserve(1))!;
 
-      expect(await me.cancel(reserved.id), isTrue);
+      expect(await me.cancel(reserved.id), isNotNull);
       expect(me.reservations, isEmpty);
       expect(me.isPolling, isFalse);
       expect(me.machine(1).availability, 'AVAILABLE');
@@ -531,7 +532,7 @@ void main() {
 
       final cancelled = await s.me.cancel(s.reservationId);
 
-      expect(cancelled, isFalse);
+      expect(cancelled, isNull);
       expect(
         reservationErrorToAppException(
           s.me.reserveError,
@@ -562,7 +563,7 @@ void main() {
       final stale = me.tick();
       await pump();
 
-      expect(await me.cancel(reserved.id), isTrue);
+      expect(await me.cancel(reserved.id), isNotNull);
       expect(me.reservations, isEmpty);
 
       hold.release();
@@ -705,7 +706,7 @@ void main() {
         expect(me.reservations.map((r) => r.id), [mine.id]);
 
         // 6) 사용 중인 예약 취소는 실패하지만 polling은 유지된다.
-        expect(await me.cancel(mine.id), isFalse);
+        expect(await me.cancel(mine.id), isNull);
         expect(me.isPolling, isTrue);
         await expectConsistentWithServer(me);
 

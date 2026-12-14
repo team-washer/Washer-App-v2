@@ -207,7 +207,7 @@ void main() {
           .cancel(reservationId: 114);
       deleteResponse.complete(_noPenaltyCancel);
 
-      expect(await cancellation, isTrue);
+      expect(await cancellation, isNotNull);
       expect(
         container.read(reservationActionProvider),
         isA<AsyncData<ActiveReservationModel?>>(),
@@ -229,7 +229,7 @@ void main() {
       expect(controller.isPolling, isFalse);
       deleteResponse.completeError(Exception('DELETE 실패'));
 
-      expect(await cancellation, isFalse);
+      expect(await cancellation, isNull);
       expect(container.read(reservationActionProvider).hasError, isTrue);
       expect(container.read(activeReservationProvider).value, room);
       expect(controller.isPolling, isTrue);
@@ -245,7 +245,7 @@ void main() {
       room = [roommate];
       deleteResponse.complete(_noPenaltyCancel);
 
-      expect(await cancellation, isTrue);
+      expect(await cancellation, isNotNull);
       pollingResponse.complete(_reservedReservation);
       await polling;
       expect(container.read(activeReservationProvider).value, [roommate]);
@@ -260,7 +260,7 @@ void main() {
       machineError = Exception('취소 후 기기 조회 실패');
       deleteResponse.complete(_noPenaltyCancel);
 
-      expect(await cancellation, isTrue);
+      expect(await cancellation, isNotNull);
       expect(container.read(reservationActionProvider).hasError, isFalse);
       expect(container.read(activeReservationProvider).value, [roommate]);
       expect(container.read(machineStatusProvider).hasError, isTrue);
@@ -805,7 +805,7 @@ void main() {
           notifier.reserve(machineId: 83),
           throwsInProgress(ReservationAction.cancel),
         );
-        expect(await first, isTrue);
+        expect(await first, isNotNull);
         expect(reservationDataSource.cancelledIds, [114]);
         expect(reservationDataSource.createdMachineIds, isEmpty);
       });
@@ -826,7 +826,7 @@ void main() {
         expect(container.read(reservationActionProvider).isLoading, isTrue);
 
         cancelCompleter.complete(_noPenaltyCancel);
-        expect(await first, isTrue);
+        expect(await first, isNotNull);
         expect(container.read(reservationActionProvider).hasError, isFalse);
         expect(reservationDataSource.createdMachineIds, isEmpty);
       });
@@ -844,7 +844,7 @@ void main() {
         setUpNotifier(cancelError: Exception('cancel failed'));
 
         expect(await notifier.reserve(machineId: 83), isNotNull);
-        expect(await notifier.cancel(reservationId: 114), isFalse);
+        expect(await notifier.cancel(reservationId: 114), isNull);
         expect((await notifier.reserve(machineId: 84))?.machineId, 84);
         expect(reservationDataSource.createdMachineIds, [83, 84]);
       });
@@ -910,7 +910,7 @@ void main() {
       );
 
       cancelCompleter.complete(_noPenaltyCancel);
-      expect(await cancellation, isTrue);
+      expect(await cancellation, isNotNull);
       expect(controller.isPolling, isFalse);
     });
 
@@ -1100,7 +1100,7 @@ void main() {
           .cancel(reservationId: 114);
 
       expect(reservationDataSource.cancelledId, 114);
-      expect(result, isFalse);
+      expect(result, isNull);
       expect(
         AppException.from(
           container.read(reservationActionProvider).error,
@@ -1185,7 +1185,7 @@ void main() {
       final cancelled = await container
           .read(reservationActionProvider.notifier)
           .cancel(reservationId: 114);
-      expect(cancelled, isTrue);
+      expect(cancelled?.penaltyApplied, isTrue);
 
       // 서버가 패널티를 반영한 뒤의 첫 예약 시도만 막힌다.
       penalized = true;

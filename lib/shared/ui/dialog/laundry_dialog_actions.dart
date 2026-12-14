@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:washer/core/constants/reservation_durations.dart';
+import 'package:washer/core/utils/date_time_formatter.dart';
 import 'package:washer/shared/ui/dialog/dialog_action.dart';
 import 'package:washer/features/reservation/data/models/local/active_reservation_model.dart';
+import 'package:washer/features/reservation/data/models/remote/cancel_reservation_response.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_action_provider.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_error_mapper.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_exceptions.dart';
@@ -37,22 +40,61 @@ abstract final class LaundryDialogActions {
     );
   }
 
-  /// 예약 취소.
-  static DialogAction<bool> cancelReservation({required int reservationId}) {
-    return DialogAction<bool>(
+  /// 예약 취소. 성공 시 서버 응답, 실패 시 null을 반환한다.
+  static DialogAction<CancelReservationResponse?> cancelReservation({
+    required int reservationId,
+  }) {
+    return DialogAction<CancelReservationResponse?>(
       run: (container) => container
           .read(reservationActionProvider.notifier)
           .cancel(
             reservationId: reservationId,
           ),
-      isSuccess: (didCancel) => didCancel,
-      successMessage: '예약이 취소되었습니다.',
+      isSuccess: (response) => response != null,
+      successMessage: _cancelledMessage,
+      successMessageOf: cancelSuccessMessage,
       fallbackMessage: '예약 취소에 실패했습니다.',
       failureError: (container) =>
           _failureError(container, ReservationAction.cancel),
       noticeMessage: _inProgressMessage,
       logName: 'CancelReservationAction',
     );
+  }
+
+  static const _cancelledMessage = '예약이 취소되었어요.';
+
+  /// 취소 응답의 패널티 정보를 반영한 성공 문구.
+  ///
+  /// 만료 시각이 없거나 이미 지났으면 시각을 추측하지 않고 일반 안내만 한다.
+  /// 응답에는 호실 제한 정보가 없으므로 "이후 예약할 수 있다"고 단정하지 않는다.
+  @visibleForTesting
+  static String cancelSuccessMessage(CancelReservationResponse? response) {
+    if (response == null || !response.penaltyApplied) {
+      return _cancelledMessage;
+    }
+
+    final expiresAt = DateTimeFormatter.parseServerDateTime(
+      response.penaltyExpiresAt,
+    );
+    if (expiresAt == null || !expiresAt.isAfter(DateTime.now())) {
+      return '$_cancelledMessage\n같은 종류의 기기는 잠시 예약이 제한돼요.';
+    }
+
+    final until = DateTimeFormatter.formatToHourMinute(
+      _ceilToMinute(expiresAt),
+    );
+    return '$_cancelledMessage\n같은 종류의 기기는 $until까지 예약이 제한돼요.';
+  }
+
+  /// 안내한 시각에 바로 시도해도 막히지 않도록 분 단위로 올림한다.
+  static DateTime _ceilToMinute(DateTime value) {
+    final remainder =
+        value.microsecondsSinceEpoch % Duration.microsecondsPerMinute;
+    return remainder == 0
+        ? value
+        : value.add(
+            Duration(microseconds: Duration.microsecondsPerMinute - remainder),
+          );
   }
 
   /// 예약 액션의 실패를 원인별 문구로 바꾼다. 실패 정보가 없으면 null(기본 문구 토스트).

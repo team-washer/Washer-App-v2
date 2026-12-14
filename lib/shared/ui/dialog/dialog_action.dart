@@ -21,6 +21,7 @@ class DialogAction<R> {
     required this.successMessage,
     required this.fallbackMessage,
     required this.logName,
+    this.successMessageOf,
     this.failureError,
     this.noticeMessage,
     this.showLoading = false,
@@ -29,6 +30,9 @@ class DialogAction<R> {
   final Future<R> Function(ProviderContainer container) run;
   final bool Function(R result) isSuccess;
   final String successMessage;
+
+  /// 성공 문구가 [run]의 결과에 따라 달라질 때 쓴다. 없으면 [successMessage]를 보여준다.
+  final String Function(R result)? successMessageOf;
 
   /// 실패했는데 원인 정보([failureError])가 없을 때 에러 토스트에 보여줄 문구.
   final String fallbackMessage;
@@ -80,7 +84,9 @@ Future<void> runDialogAction<R>(
 
     rootOverlay.showToast(
       succeeded
-          ? WasherToast.success(action.successMessage)
+          ? WasherToast.success(
+              action.successMessageOf?.call(result) ?? action.successMessage,
+            )
           // 실패는 원인 정보가 없어도 에러 토스트로 통일한다.
           : WasherToast.error(
               action.failureError?.call(container) ??

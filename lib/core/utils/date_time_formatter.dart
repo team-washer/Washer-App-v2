@@ -44,6 +44,14 @@ class DateTimeFormatter {
     return '${formatDateToShort(localTime)} $hour:$minute:$second';
   }
 
+  /// 기기 시간대 기준 `HH:mm`.
+  static String formatToHourMinute(DateTime value) {
+    final localTime = value.toLocal();
+    final hour = localTime.hour.toString().padLeft(2, '0');
+    final minute = localTime.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
   static String formatDurationToKorean(String? value) {
     if (value == null) {
       return '';

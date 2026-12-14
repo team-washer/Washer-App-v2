@@ -7,6 +7,7 @@ import 'package:washer/features/reservation/data/data_sources/remote/reservation
 import 'package:washer/features/reservation/data/data_sources/remote/reservation_status_remote_data_source.dart';
 import 'package:washer/features/reservation/data/models/local/active_reservation_model.dart';
 import 'package:washer/features/reservation/data/models/local/machine_model.dart';
+import 'package:washer/features/reservation/data/models/remote/cancel_reservation_response.dart';
 import 'package:washer/features/reservation/data/models/remote/reservation_availability_response.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_exceptions.dart';
 import 'package:washer/features/reservation/presentation/providers/reservation_status_provider.dart';
@@ -145,18 +146,23 @@ class ReservationActionNotifier extends AsyncNotifier<ActiveReservationModel?> {
     );
   }
 
-  /// 예약을 취소한다. 성공 여부를 반환한다. 패널티는 서버가 관리하므로 앱은 기록하지 않는다.
+  /// 예약을 취소한다. 성공하면 서버 응답을, 실패하면 상태를 에러로 두고 null을 반환한다.
+  ///
+  /// 응답의 패널티 정보는 취소 직후 안내에만 쓴다. 패널티는 서버가 관리하므로
+  /// 앱은 기록하지 않는다.
   ///
   /// 다른 예약·취소가 진행 중이면 상태를 바꾸지 않고
   /// [ReservationActionInProgressException]을 던진다.
-  Future<bool> cancel({required int reservationId}) {
+  Future<CancelReservationResponse?> cancel({required int reservationId}) {
     return _runExclusive(
       ReservationAction.cancel,
       () => _cancelInternal(reservationId: reservationId),
     );
   }
 
-  Future<bool> _cancelInternal({required int reservationId}) async {
+  Future<CancelReservationResponse?> _cancelInternal({
+    required int reservationId,
+  }) async {
     state = const AsyncLoading();
 
     final sync = ref.read(reservationSyncControllerProvider);
@@ -168,8 +174,9 @@ class ReservationActionNotifier extends AsyncNotifier<ActiveReservationModel?> {
       // 취소하는 동안 polling 응답이 취소된 예약을 되살리지 않도록 잠시 멈춘다.
       sync.stopPolling();
 
+      final CancelReservationResponse response;
       try {
-        await ref
+        response = await ref
             .read(reservationRemoteDataSourceProvider)
             .cancelReservation(id: reservationId);
       } catch (error, stackTrace) {
@@ -182,7 +189,7 @@ class ReservationActionNotifier extends AsyncNotifier<ActiveReservationModel?> {
         state = AsyncError(error, stackTrace);
         // DELETE가 실패한 경우에만 기존 예약의 polling을 복원한다.
         restartPolling = wasPolling;
-        return false;
+        return null;
       }
 
       final activeReservations = ref.read(activeReservationProvider.notifier);
@@ -203,7 +210,7 @@ class ReservationActionNotifier extends AsyncNotifier<ActiveReservationModel?> {
           stackTrace: stackTrace,
         );
       }
-      return true;
+      return response;
     } finally {
       sync.resumePollingRestore(restartPolling: restartPolling);
     }

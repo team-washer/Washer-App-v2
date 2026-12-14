@@ -104,13 +104,15 @@ ReservationScreen → ReservationMachineList
 **예약 취소**
 
 ```
-LaundryActionDialog(cancelReservation) → runDialogAction(LaundryDialogActions.cancelReservation)
+LaundryActionDialog(cancelReservation)  # 같은 종류 기기 제한·호실 제한 가능성을 미리 안내
+  → runDialogAction(LaundryDialogActions.cancelReservation)
   → ReservationActionNotifier.cancel(reservationId)
       → suspendPollingRestore() + stopPolling()
       → DELETE reservations/{id}
       → 성공: removeCancelledReservation(id)로 새 요청 순번 경계 생성 + 대상만 즉시 제거
               기기 refresh + 호실 reloadInBackground (조회 실패해도 취소 성공·남은 예약 유지)
-      → DELETE 실패: 예약 유지, 원래 polling 중이었다면 재개
+              CancelReservationResponse 반환 → 성공 토스트에 패널티 만료 시각 안내(시각이 없으면 일반 안내)
+      → DELETE 실패: null 반환, 예약 유지, 원래 polling 중이었다면 재개
       → finally: resumePollingRestore() (취소 성공 시 polling 재시작 없음)
 ```
 

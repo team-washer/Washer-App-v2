@@ -58,7 +58,7 @@ shared/
   → await 전에 navigator / ProviderContainer / root overlay 캡처
   → (popFirst) 다이얼로그 pop
   → action.run(container)          # showLoading이면 로딩 오버레이
-  → 성공: onSuccess() → successMessage 토스트
+  → 성공: onSuccess() → successMessageOf(result) ?? successMessage 토스트
   → 실패: failureError(container) ?? fallbackMessage 토스트
   → 예외: noticeMessage(error)가 문구를 주면 안내 토스트, 아니면 에러 토스트
 ```
@@ -90,6 +90,7 @@ shared/
 - **`report`를 import하지 않습니다.** `test/architecture/feature_dependency_test.dart`가 검사합니다.
 - 색·글꼴·간격은 하드코딩하지 않고 `WasherColor`, `WasherTypography`, `AppSpacing`/`AppGap`/`AppPadding`/`AppRadius`를 씁니다.
 - 사용자 노출 문구는 `washer_error_message.dart`에 추가하고 "~요" 말투로 씁니다.
+- `LaundryActionDialog`의 취소 확인은 패널티 정책(`core/constants/reservation_penalty_policy.dart`)을 미리 안내합니다. 사용자가 직접 취소할 때만 열리고, 자동 만료 취소에는 뜨지 않습니다(#307).
 - `LaundryActionDialog`의 `reserve` 타입은 현재 여는 곳이 없습니다.
   - 예약은 `LaundryStatusDialog`와 예약 화면 버튼이 `LaundryDialogActions.reserve`를 직접 실행합니다.
   - `reportBroken` 타입은 `UnsupportedError`를 던집니다. 고장 신고는 `ReportBrokenDialog`를 씁니다.
@@ -101,4 +102,5 @@ shared/
 - `dialog_action_test.dart`
 - `washer_toast_test.dart`
 - `washer_app_bar_test.dart`
+- `laundry_action_dialog_test.dart`
 - `laundry_status_dialog_test.dart`

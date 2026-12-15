@@ -7,6 +7,7 @@ feature에 속하지 않는 앱 전역 기반 코드입니다. 환경 설정, �
 ```
 core/
   constants/reservation_durations.dart   # 예약 만료(5분), 재확인 대기(500ms)
+  constants/reservation_penalty_policy.dart   # 취소 패널티 안내 수치(5분, 48시간 4번). 서버 PenaltyConstants와 같은 값
   enums/          # LaundryMachineType, LaundryStatus, LaundryActionType, MachineState, ReservationState
   env/app_environment.dart               # .env.* 로드, AppEnvironment.instance / appEnvironmentProvider
   network/

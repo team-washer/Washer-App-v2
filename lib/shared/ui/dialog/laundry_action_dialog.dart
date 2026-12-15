@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:washer/core/constants/reservation_penalty_policy.dart';
 import 'package:washer/core/enums/laundry_action_type.dart';
 import 'package:washer/shared/theme/washer_color.dart';
 import 'package:washer/shared/theme/app_spacing.dart';
@@ -122,9 +123,29 @@ class _ActionContentText extends StatelessWidget {
           style: WasherTypography.subTitle4(),
         );
       case LaundryActionType.cancelReservation:
-        return Text(
-          '$deviceId 예약을 취소하시겠습니까?',
-          style: WasherTypography.subTitle4(),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$deviceId 예약을 취소하시겠습니까?',
+              style: WasherTypography.subTitle4(),
+            ),
+            AppGap.v12,
+            Text(
+              '취소하면 같은 종류의 기기를 $cancelCooldownMinutes분 동안 '
+              '예약할 수 없어요.',
+              style: WasherTypography.body4(WasherColor.errorColor),
+            ),
+            AppGap.v8,
+            Text(
+              '$cancellationWindowHours시간 안에 취소가 '
+              '$maxCancellationsInWindow번을 넘으면 우리 호실 전체의 예약이 '
+              '$cancellationWindowHours시간 동안 제한돼요. '
+              '시간 초과로 자동 취소된 예약도 횟수에 포함돼요.',
+              style: WasherTypography.body4(WasherColor.baseGray500),
+            ),
+          ],
         );
       case LaundryActionType.reportBroken:
         return const SizedBox.shrink();
